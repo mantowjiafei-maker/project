@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Just Dance AI - Ultimate Smooth Edition</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background-color: #06060c;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #setupScreen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+            background: rgba(20, 20, 35, 0.85);
+            padding: 40px;
+            border-radius: 20px;
+            border: 2px solid #00ff88;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.2);
+            text-align: center;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #00ff88, #00bfff);
+            color: #06060c;
+            padding: 15px 40px;
+            font-size: 24px;
+            font-weight: 800;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.4);
+            transition: 0.2s;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 255, 136, 0.6);
+        }
+
+        .btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        input[type="file"] { display: none; }
+        
+        .upload-label {
+            cursor: pointer;
+            color: #00ff88;
+            font-size: 18px;
+            font-weight: 600;
+            border: 2px dashed #00ff88;
+            padding: 12px 25px;
+            border-radius: 10px;
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        #countdownScreen {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(6, 6, 12, 0.95);
+            font-size: 150px;
+            font-weight: 900;
+            color: #00ff88;
+            text-shadow: 0 0 50px rgba(0, 255, 136, 0.6);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #gameScreen {
+            display: none;
+            width: 95%;
+            max-width: 1400px;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .header-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 0 10px;
+        }
+
+        #scoreBoard {
+            background: #111122;
+            padding: 10px 35px;
+            border-radius: 50px;
+            border: 3px solid #00ff88;
+            font-size: 38px;
+            font-weight: bold;
+            color: #00ff88;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.2);
+        }
+
+        #judgmentDisplay {
+            font-size: 50px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            min-height: 60px;
+            text-shadow: 0 0 20px currentColor;
+            transition: 0.1s ease-in-out;
+        }
+
+        .video-container {
+            display: flex;
+            width: 100%;
+            gap: 20px;
+            height: 65vh;
+        }
+
+        .screen-box {
+            flex: 1;
+            background: #111122;
+            border-radius: 20px;
+            border: 3px solid #22223b;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .screen-tag {
+            position: absolute;
+            top: 15px; left: 15px;
+            background: rgba(0,0,0,0.8);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            z-index: 10;
+            font-size: 13px;
+            letter-spacing: 1px;
+        }
+
+        video, canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0; left: 0;
+        }
+
+        #webcam, #studentCanvas { transform: scaleX(-1); }
+
+        #endScreen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+            text-align: center;
+        }
+
+        .final-score-text {
+            font-size: 100px;
+            font-weight: 900;
+            color: #00ff88;
+            margin: 0;
+            text-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="setupScreen">
+        <h1 style="color: #00ff88; font-size: 45px; margin: 0; font-weight: 900; letter-spacing: 1px;">JUST DANCE <span style="color:#ff0055;">SMOOTH Pro</span></h1>
+        <p style="color: #8888aa; margin: 0; font-size: 16px;">เวอร์ชันประมวลผลลื่นไหล x ตรวจจับความแรง x เกณฑ์คะแนนชัดเจน</p>
+        <label class="upload-label">
+            <input type="file" id="videoUpload" accept="video/*">
+            โหลดวิดีโอท่าเต้นของครู
+        </label>
+        <p id="fileName" style="color: #555577; margin: 0; font-size: 14px;">ยังไม่ได้เลือกไฟล์</p>
+        <button class="btn" id="startBtn" disabled>เริ่มเกมเต้น</button>
+    </div>
+
+    <div id="countdownScreen">3</div>
+
+    <div id="gameScreen">
+        <div class="header-hud">
+            <div id="scoreBoard">000</div>
+            <div id="judgmentDisplay">READY</div>
+        </div>
+        <div class="video-container">
+            <div class="screen-box">
+                <div class="screen-tag" style="color: #00bfff;">TEACHER reference</div>
+                <video id="teacherVideo" playsinline muted></video>
+                <canvas id="teacherCanvas"></canvas>
+            </div>
+            <div class="screen-box">
+                <div class="screen-tag" style="color: #00ff88;">YOUR WEBCAM</div>
+                <video id="webcam" autoplay playsinline muted></video>
+                <canvas id="studentCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="endScreen">
+        <h1 style="font-size: 40px; color: #ffd700; margin: 0; letter-spacing: 2px;" id="endTitle">DANCE COMPLETED</h1>
+        <p style="font-size: 20px; color: #aaa; margin: 0;">คะแนนรวมการประเมินท่าเต้น</p>
+        <h1 class="final-score-text" id="finalScoreDisplay">0</h1>
+        <button class="btn" onclick="location.reload()">เต้นใหม่อีกครั้ง</button>
+    </div>
+
+    <script>
+        // DOM Elements
+        const videoUpload = document.getElementById('videoUpload');
+        const startBtn = document.getElementById('startBtn');
+        const fileName = document.getElementById('fileName');
+        const teacherVideo = document.getElementById('teacherVideo');
+        const setupScreen = document.getElementById('setupScreen');
+        const countdownScreen = document.getElementById('countdownScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const endScreen = document.getElementById('endScreen');
+        const scoreBoard = document.getElementById('scoreBoard');
+        const judgmentDisplay = document.getElementById('judgmentDisplay');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const endTitle = document.getElementById('endTitle');
+        const webcam = document.getElementById('webcam');
+        const studentCanvas = document.getElementById('studentCanvas');
+        const studentCtx = studentCanvas.getContext('2d');
+        const teacherCanvas = document.getElementById('teacherCanvas');
+        const teacherCtx = teacherCanvas.getContext('2d');
+
+        // State System
+        let score = 0;
+        let isPlaying = false;
+        let pointsPerCheck = 0;
+        let scoringTimer = null;
+        
+        let teacherLandmarks = null;
+        let studentLandmarks = null;
+        let prevStudentLandmarks = null;
+
+        // FPS Control Variables (หัวใจสำคัญที่ทำให้คอมไม่ค้าง)
+        let lastTeacherTime = 0;
+        let lastStudentTime = 0;
+        const fpsThrottleMs = 66; // ล็อกไว้ที่ประมาณ 15 FPS (1000ms / 15 = 66.6ms)
+
+        function calculateAngle(p1, p2, p3) {
+            if (!p1 || !p2 || !p3) return 0;
+            const radians = Math.atan2(p3.y - p2.y, p3.x - p2.x) - Math.atan2(p1.y - p2.y, p1.x - p2.x);
+            let angle = Math.abs((radians * 180.0) / Math.PI);
+            if (angle > 180.0) angle = 360.0 - angle;
+            return angle;
+        }
+
+        videoUpload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                fileName.innerText = file.name;
+                teacherVideo.src = URL.createObjectURL(file);
+                startBtn.disabled = false;
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            setupScreen.style.display = 'none';
+            countdownScreen.style.display = 'flex';
+            startWebcam();
+            let count = 3;
+            countdownScreen.innerText = count;
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) { countdownScreen.innerText = count; } 
+                else if (count === 0) { countdownScreen.innerText = "GO!"; } 
+                else { clearInterval(timer); initGameplay(); }
+            }, 1000);
+        });
+
+        function initGameplay() {
+            countdownScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+            
+            // ตั้งค่าขนาดหน้าจอใจกลางให้เล็กลงเล็กน้อยเพื่อประหยัดสเปคการวาดเส้นก้างปลา
+            studentCanvas.width = 480;
+            studentCanvas.height = 360;
+            teacherCanvas.width = 480;
+            teacherCanvas.height = 360;
+
+            teacherVideo.play();
+            isPlaying = true;
+            score = 0;
+
+            const duration = teacherVideo.duration || 30; 
+            const checksPerSecond = 4; 
+            pointsPerCheck = 100 / (duration * checksPerSecond);
+
+            runTeacherVideoAnalysis();
+            scoringTimer = setInterval(evaluatePoseSimilarity, 250); // ตรวจสอบลอจิกทุกๆ 250ms
+        }
+
+        // 🔥 ลอจิกกรองคะแนนแบบเข้มงวด: เต้นแรงจริง + ท่าเป๊ะจริง
+        function evaluatePoseSimilarity() {
+            if (!isPlaying) return;
+
+            if (!teacherLandmarks || !studentLandmarks) {
+                displayJudgment("MISS (หลุดเฟรม)", "#ff4444");
+                return;
+            }
+
+            // 1. คำนวณความแรงสะสม (Motion Energy) จากจุดข้อมือและไหล่
+            let motionEnergy = 0;
+            if (prevStudentLandmarks) {
+                const distLW = Math.hypot(studentLandmarks[15].x - prevStudentLandmarks[15].x, studentLandmarks[15].y - prevStudentLandmarks[15].y);
+                const distRW = Math.hypot(studentLandmarks[16].x - prevStudentLandmarks[16].x, studentLandmarks[16].y - prevStudentLandmarks[16].y);
+                const distLS = Math.hypot(studentLandmarks[11].x - prevStudentLandmarks[11].x, studentLandmarks[11].y - prevStudentLandmarks[11].y);
+                const distRS = Math.hypot(studentLandmarks[12].x - prevStudentLandmarks[12].x, studentLandmarks[12].y - prevStudentLandmarks[12].y);
+                motionEnergy = distLW + distRW + distLS + distRS;
+            }
+            
+            // โคลนตำแหน่งเก็บไว้เทียบในรอบถัดไป
+            prevStudentLandmarks = JSON.parse(JSON.stringify(studentLandmarks));
+
+            // 2. คำนวณองศาข้อต่อหลัก 4 จุด
+            const tAngles = {
+                leftElbow: calculateAngle(teacherLandmarks[11], teacherLandmarks[13], teacherLandmarks[15]),
+                rightElbow: calculateAngle(teacherLandmarks[12], teacherLandmarks[14], teacherLandmarks[16]),
+                leftShoulder: calculateAngle(teacherLandmarks[13], teacherLandmarks[11], teacherLandmarks[23]),
+                rightShoulder: calculateAngle(teacherLandmarks[14], teacherLandmarks[12], teacherLandmarks[24])
+            };
+
+            const sAngles = {
+                leftElbow: calculateAngle(studentLandmarks[11], studentLandmarks[13], studentLandmarks[15]),
+                rightElbow: calculateAngle(studentLandmarks[12], studentLandmarks[14], studentLandmarks[16]),
+                leftShoulder: calculateAngle(studentLandmarks[13], studentLandmarks[11], studentLandmarks[23]),
+                rightShoulder: calculateAngle(studentLandmarks[14], studentLandmarks[12], studentLandmarks[24])
+            };
+
+            const diffLE = Math.abs(tAngles.leftElbow - sAngles.leftElbow);
+            const diffRE = Math.abs(tAngles.rightElbow - sAngles.rightElbow);
+            const diffLS = Math.abs(tAngles.leftShoulder - sAngles.leftShoulder);
+            const diffRS = Math.abs(tAngles.rightShoulder - sAngles.rightShoulder);
+
+            const averageDeviation = (diffLE + diffRE + diffLS + diffRS) / 4;
+
+            // 3. ตัวกรองเกณฑ์คะแนนแบบใหม่ (ชัดเจนและโหดขึ้น!)
+            // ค่า motionEnergy ปกติถ้ายืนนิ่งจะอยู่ที่ 0.00 - 0.01 ถ้าตั้งใจขยับสเต็ปจะเกิน 0.045
+            const isEnergetic = (motionEnergy >= 0.045);
+            const isStaticOrLazy = (motionEnergy < 0.015);
+
+            if (averageDeviation <= 15 && isEnergetic) {
+                // ท่าตรงครู (เพี้ยนไม่เกิน 15 องศา) และ "ต้องเต้นแรง"
+                score += pointsPerCheck;
+                displayJudgment("💥 PERFECT 💥", "#00ff88");
+            } else if (averageDeviation <= 28 && !isStaticOrLazy) {
+                // ท่าเกือบตรง และมีการขยับตัวบ้าง (ไม่ใช่ยืนตายซาก)
+                score += pointsPerCheck * 0.35; // ให้คะแนนน้อยลงมากเพื่อสร้างช่องว่างความต่างของคะแนน
+                displayJudgment("GOOD", "#00bfff");
+            } else {
+                // ท่าไม่ตรง หรือ ยืนนิ่งๆ แอบอู้เฉยๆ ให้ MISS ทันที!
+                displayJudgment("❌ MISS ❌", "#ff4444");
+            }
+
+            if (score > 100) score = 100;
+            scoreBoard.innerText = String(Math.floor(score)).padStart(3, '0');
+        }
+
+        function displayJudgment(text, color) {
+            judgmentDisplay.innerText = text;
+            judgmentDisplay.style.color = color;
+        }
+
+        // 🔥 วงจรคุมเฟรมวิดีโอครู (หน่วงเวลาสแกนเพื่อลดอาการค้าง)
+        async function runTeacherVideoAnalysis() {
+            if (!isPlaying) return;
+            const now = performance.now();
+            if (now - lastTeacherTime >= fpsThrottleMs) {
+                lastTeacherTime = now;
+                try { await poseTeacher.send({ image: teacherVideo }); } catch (err) {}
+            }
+            requestAnimationFrame(runTeacherVideoAnalysis);
+        }
+
+        // Setup MediaPipe Objects
+        const poseTeacher = new Pose({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}` });
+        poseTeacher.setOptions({ modelComplexity: 0, smoothLandmarks: true });
+        poseTeacher.onResults((results) => {
+            teacherCtx.clearRect(0, 0, teacherCanvas.width, teacherCanvas.height);
+            if (results.poseLandmarks) {
+                teacherLandmarks = results.poseLandmarks;
+                drawConnectors(teacherCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00bfff', lineWidth: 3});
+                drawLandmarks(teacherCtx, results.poseLandmarks, {color: '#ffffff', lineWidth: 1, radius: 2});
+            } else { teacherLandmarks = null; }
+        });
+
+        const poseStudent = new Pose({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}` });
+        poseStudent.setOptions({ modelComplexity: 0, smoothLandmarks: true });
+        poseStudent.onResults((results) => {
+            studentCtx.clearRect(0, 0, studentCanvas.width, studentCanvas.height);
+            if (results.poseLandmarks) {
+                studentLandmarks = results.poseLandmarks;
+                drawConnectors(studentCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00ff88', lineWidth: 3});
+                drawLandmarks(studentCtx, results.poseLandmarks, {color: '#ffffff', lineWidth: 1, radius: 2});
+            } else { studentLandmarks = null; }
+        });
+
+        // 🔥 วงจรคุมเฟรมกล้องเว็บแคมผู้เล่น (สแกนแบบลื่นไหล ไม่ดึงแรมเครื่อง)
+        function startWebcam() {
+            const camera = new Camera(webcam, {
+                onFrame: async () => { 
+                    if (!isPlaying) return;
+                    const now = performance.now();
+                    if (now - lastStudentTime >= fpsThrottleMs) {
+                        lastStudentTime = now;
+                        await poseStudent.send({ image: webcam });
+                    }
+                },
+                width: 640,
+                height: 480
+            });
+            camera.start();
+        }
+
+        teacherVideo.onended = () => {
+            isPlaying = false;
+            clearInterval(scoringTimer);
+            gameScreen.style.display = 'none';
+            endScreen.style.display = 'flex';
+            
+            const finalScoreValue = Math.min(Math.max(Math.floor(score), 0), 100);
+            finalScoreDisplay.innerText = finalScoreValue + " / 100";
+            
+            if (finalScoreValue >= 85) {
+                endTitle.innerText = "👑 PERFECT DANCE GOD! 👑";
+                endTitle.style.color = "#ffd700";
+            } else if (finalScoreValue >= 55) {
+                endTitle.innerText = "NOT BAD, KEEP WORKING!";
+                endTitle.style.color = "#00ff88";
+            } else {
+                endTitle.innerText = "COME ON! PUT MORE ENERGY!";
+                endTitle.style.color = "#ff4444";
+            }
+        };
+    </script>
+</body>
+</html>
